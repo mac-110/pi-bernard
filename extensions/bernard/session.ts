@@ -9,11 +9,18 @@ const exec = promisify(execFile);
 const agentDir = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 const sessionFile = join(agentDir, "bernard-session.json");
 const authFile = join(agentDir, "auth.json");
+// Safari unloads background tabs; such a tab runs no JavaScript and yields no value. The token is
+// then taken from the next Bernard tab instead of failing on the first one.
 const safariScript = `tell application "Safari"
   repeat with w in windows
     repeat with t in tabs of w
       if (URL of t) starts with "https://bernard.swisscom.com/" then
-        return do JavaScript "localStorage.getItem('bernard.access_token') || ''" in t
+        try
+          set tok to do JavaScript "localStorage.getItem('bernard.access_token') || ''" in t
+          if tok is not missing value and tok is not "" then return tok
+        on error message number code
+          if code is not -2753 then error message number code
+        end try
       end if
     end repeat
   end repeat
